@@ -56,6 +56,20 @@ decommissioned until the probe workflow says otherwise.
 
 ### KSL page structure (as observed)
 
+**Redesign 2026-11 (fixture: `pipeline/test/fixtures/ksl-2026-12-04.html`):**
+
+- Page renders **16 basin sections**, each a `<details class="sp-basin">`
+  block: the basin name in `<span class="sp-name">` (title case, e.g.
+  `Weber–Ogden`), then an 8-column table:
+  `Site | Elev | SWE | Median | SWE % | Precip | Median | Precip %`.
+- Site rows are plain `<tr>` with eight `<td>` cells (some carry
+  `class="sp-detail"`, hidden on narrow screens); there are exactly **206**
+  such rows (matches the baseline roster).
+- Stamp: `<p class="sp-updated">Last updated   04:30am Fri 04 December 2026</p>`.
+- The parser still supports the legacy layout below and a generic fallback.
+
+**Legacy layout (through 2026-11-05):**
+
 - Page renders **16 basin sections**, each a bold header (e.g. `DUCHESNE`)
   followed by an 8-column table:
   `Site | Elev | SWE | Avg | % Avg | Precip | Avg | % Avg`.
@@ -254,8 +268,9 @@ GET https://www.ksl.com/weather/snowpack
 User-Agent: <browser-like UA>   # plain curl also works; UA set defensively
 ```
 
-- Response is full HTML; parse the 16 sections and their
-  `<tr class="highlight">` rows (see `pipeline/src/sources/ksl.ts`).
+- Response is full HTML; parse the 16 sections and their site rows (see
+  `pipeline/src/sources/ksl.ts`; current layout uses `<details class="sp-basin">`
+  blocks, legacy used `<tr class="highlight">`).
 - Write the parsed rows verbatim (strings, as displayed) to
   `data/raw/ksl-<YYYY-MM-DD>.json` with metadata: source URL, `fetchedAt`,
   the page's `lastUpdated` stamp, section/row counts. (`data/raw/` is
@@ -283,7 +298,7 @@ coverage-gate trip), fall back to WCC.** The WCC fetch/parse module now exists
 fallback wiring in `fetch.ts` is not yet done, so until it lands the guard
 below fails loudly. The KSL path keeps these guards:
 
-1. **Structural guard**: no `Last Updated` stamp or no highlight rows → hard
+1. **Structural guard**: no `Last Updated` stamp or no site rows → hard
    error (KSL redesign detected).
 2. **Coverage gate**: parsed site count must cover ≥95% of the committed
    baseline roster (matched on normalized site names) or `fetch:dry` exits

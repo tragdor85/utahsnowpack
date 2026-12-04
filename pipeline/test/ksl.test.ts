@@ -113,6 +113,43 @@ describe('full fixture (task 2 acceptance: >=95% roster coverage, offline)', () 
   });
 });
 
+describe('parseKslHtml (2026-12-04 redesign fixture: <details class="sp-basin">)', () => {
+  const NEW = fileURLToPath(new URL('./fixtures/ksl-2026-12-04.html', import.meta.url));
+  const snap = parseKslHtml(readFileSync(NEW, 'utf8'), 'fixture:ksl-2026-12-04.html', 't');
+
+  it('parses the sp-updated stamp', () => {
+    expect(snap.lastUpdated).toBe('04:30am Fri 04 December 2026');
+    expect(parseKslStamp(snap.lastUpdated!)).not.toBeNull();
+  });
+
+  it('parses the complete 206-site page from 16 named sections', () => {
+    expect(snap.sections.length).toBe(16);
+    expect(snap.rowCount).toBe(206);
+    expect(snap.sections[0].name).toBe('Raft River');
+    expect(snap.sections.every((s) => !/%$/.test(s.name))).toBe(true);
+  });
+
+  it('keeps cell values verbatim, including missing-data flags', () => {
+    const howell = snap.sections[0].rows.find((r) => r.site === 'Howell Canyon');
+    expect(howell).toEqual({
+      site: 'Howell Canyon',
+      elev: '8010',
+      swe: '2.9',
+      sweAvg: '3.6',
+      swePct: '81',
+      precip: '9.0',
+      precipAvg: '6.8',
+      precipPct: '132',
+    });
+  });
+
+  it('covers >=95% of the committed baseline roster', () => {
+    const cov = coverageReport(snap, baselineRoster());
+    expect(cov.pct).toBeGreaterThanOrEqual(95);
+    expect(cov.missing).toEqual([]);
+  });
+});
+
 describe('parseKslHtml fallbacks', () => {
   it('parses tables even when the header style attribute changed', () => {
     const noStyleAttr = readFileSync(FIXTURE, 'utf8').replace(

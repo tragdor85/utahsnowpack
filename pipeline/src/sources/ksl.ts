@@ -1,9 +1,11 @@
 /**
  * Parser for KSL's Utah snowpack page (docs/data-sources.md).
  *
- * The page server-renders one section per basin: a bold header (e.g.
- * "DUCHESNE") followed by an 8-column table. Site rows use
- * `<tr class="highlight">` with cells:
+ * Two layouts are supported. The current one (since ~2026-11) renders one
+ * `<details class="sp-basin">` per basin: the name in `<span class="sp-name">`,
+ * then an 8-column table with plain `<tr>` rows. The legacy layout (through
+ * 2026-11-05) used bold basin headers and `<tr class="highlight">` rows.
+ * Both share the cell order:
  *   Site | Elev | SWE | Avg | % Avg | Precip | Avg | % Avg
  * Values are kept verbatim (strings, as displayed, flags included).
  */
@@ -68,14 +70,49 @@ export function stripFlag(name: string): string {
   return name.replace(/\s*[-*]?\s?[M*]\s*$/, '').trim();
 }
 
+function toRow(cells: string[]): KslRow | null {
+  if (cells.length !== CELL_KEYS.length) return null;
+  return Object.fromEntries(cells.map((v, i) => [CELL_KEYS[i], v])) as unknown as KslRow;
+}
+
 function parseRows(tableHtml: string): KslRow[] {
   const rows: KslRow[] = [];
   for (const m of tableHtml.matchAll(/<tr[^>]*class="[^"]*highlight[^"]*"[^>]*>(.*?)<\/tr>/g)) {
     const cells = [...m[1].matchAll(/<td[^>]*>(.*?)<\/td>/gs)].map((c) => cleanCell(c[1]));
-    if (cells.length !== CELL_KEYS.length) continue;
-    rows.push(Object.fromEntries(cells.map((v, i) => [CELL_KEYS[i], v])) as unknown as KslRow);
+    const row = toRow(cells);
+    if (row) rows.push(row);
   }
   return rows;
+}
+
+/** Current layout: rows are plain `<tr>` (header rows use `<th>`, so skipped). */
+function parsePlainRows(blockHtml: string): KslRow[] {
+  const rows: KslRow[] = [];
+  for (const m of blockHtml.matchAll(/<tr[^>]*>(.*?)<\/tr>/gs)) {
+    const cells = [...m[1].matchAll(/<td[^>]*>(.*?)<\/td>/gs)].map((c) => cleanCell(c[1]));
+    const row = toRow(cells);
+    if (row) rows.push(row);
+  }
+  return rows;
+}
+
+/**
+ * Current-layout section discovery (since ~2026-11): one
+ * `<details class="sp-basin">` per basin, name in `<span class="sp-name">`.
+ */
+function parseDetailsSections(html: string): KslSection[] {
+  const sections: KslSection[] = [];
+  for (const m of html.matchAll(/<details class="sp-basin"[^>]*>([\s\S]*?)<\/details>/g)) {
+    const block = m[1];
+    const rows = parsePlainRows(block);
+    if (rows.length === 0) continue;
+    const nameMatch = block.match(/<span class="sp-name">([^<]+)<\/span>/);
+    sections.push({
+      name: nameMatch ? nameMatch[1].trim() : `Section ${sections.length + 1}`,
+      rows,
+    });
+  }
+  return sections;
 }
 
 /**
@@ -108,13 +145,16 @@ function parseFallbackSections(html: string): KslSection[] {
 }
 
 export function parseKslHtml(html: string, sourceUrl: string, fetchedAt: string): KslSnapshot {
-  const stamp = html.match(/Last Updated:\s*<strong[^>]*>\s*([^<]+?)\s*<\/strong>/i);
+  // Current layout stamp: <p class="sp-updated">Last updated   04:30am Fri …</p>
+  const stamp =
+    html.match(/class="sp-updated"[^>]*>\s*Last updated\s+([^<]+?)\s*<\//i) ??
+    html.match(/Last Updated:\s*<strong[^>]*>\s*([^<]+?)\s*<\/strong>/i);
   const lastUpdated = stamp ? cleanCell(stamp[1]) : null;
 
-  const sections: KslSection[] = [];
+  const sections: KslSection[] = parseDetailsSections(html);
   const headerRe = /font-weight:bold;font-size:14px; width:100%;">\s*([^<]+?)\s*</g;
   const headers = [...html.matchAll(headerRe)];
-  if (headers.length > 0) {
+  if (sections.length === 0 && headers.length > 0) {
     for (let i = 0; i < headers.length; i++) {
       const start = (headers[i].index ?? 0) + headers[i][0].length;
       const end = i + 1 < headers.length ? (headers[i + 1].index ?? html.length) : html.length;
