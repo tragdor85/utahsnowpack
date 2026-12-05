@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "source": "https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data",
   "waterYear": 2027,
-  "fetchedAt": "2026-12-04T20:35:16.079Z",
+  "fetchedAt": "2026-12-05T01:10:18.615Z",
   "dates": [
     "2026-10-01",
     "2026-10-02",

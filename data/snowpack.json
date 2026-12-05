@@ -4,7 +4,7 @@
     "ksl": "https://www.ksl.com/weather/snowpack",
     "wcc": "https://wcc.sc.egov.usda.gov/reports/UpdateReport.html?report=Utah&format=SNOTEL+Snowpack+Update+Report"
   },
-  "fetchedAt": "2026-12-04T20:35:16.666Z",
+  "fetchedAt": "2026-12-05T01:10:18.998Z",
   "lastUpdated": {
     "ksl": "04:30am Fri 04 December 2026",
     "kslDate": "2026-12-04",
